@@ -11,8 +11,10 @@ A Discord bot running on your own computer (free, no hosting) then:
 - posts **today's form link** in your channel every day
 - posts **yesterday's answers** (anyone blocked listed at the top) and saves a copy in `standups/YYYY-MM-DD.md`
 
-It runs in the background and starts by itself with your computer, on **Linux, macOS or Windows**. No admin rights are needed.
-If the computer was off, it catches up on the days it missed (up to 7) when it starts again.
+It works on **Linux, macOS and Windows**, with no admin rights needed, and it is light. It doesn't stay running.
+Your system starts it when the computer starts and at 00:10 each night. It does the day's work in about 2 seconds,
+then exits. Between runs it uses no memory and no CPU. If the computer was asleep at 00:10, it runs as soon as it wakes up.
+If the computer was off for a few days, it catches up on the days it missed (up to 7). It has no dependencies, only Node.js.
 **Several people can run it at the same time**: each message still appears only once.
 
 No passwords: anyone with the form link can answer, and they type their name.
@@ -54,8 +56,8 @@ Or, on GitHub, use **Code → Download ZIP** and unzip it.
 
 ### 5. Install it
 Run the installer for your system **twice**:
-- The **first** run installs packages and creates `.env`. Fill in the values (`.env.example` explains each one), or paste in the shared `.env` your team uses.
-- The **second** run checks `.env` and starts the bot. From then on, it starts by itself.
+- The **first** run creates `.env`. Fill in the values (`.env.example` explains each one), or paste in the shared `.env` your team uses.
+- The **second** run checks everything (the token, both channels and the sheet), does today's work, and sets up the schedule.
 
 | System  | Run this |
 |---------|----------|
@@ -69,16 +71,18 @@ Within a few seconds, today's form link appears in your channel.
 
 ## Everyday use
 
-|                       | Linux | macOS | Windows |
-|-----------------------|-------|-------|---------|
-| See what it's doing   | `journalctl --user -u standup-bot -f` | `tail -f bot.log` | open `bot.log` |
-| Restart (after editing `.env`) | `systemctl --user restart standup-bot` | `bash install-macos.sh` | double-click `install-windows.cmd` |
-| Stop until next start | `systemctl --user stop standup-bot` | `launchctl bootout gui/$(id -u)/com.comedia.standup-bot` | `powershell -ExecutionPolicy Bypass -File install-windows.ps1 -Stop` |
-| Remove                | `systemctl --user disable --now standup-bot` | the line above, then `rm ~/Library/LaunchAgents/com.comedia.standup-bot.plist` | `... install-windows.ps1 -Uninstall` |
+|                     | Linux | macOS | Windows |
+|---------------------|-------|-------|---------|
+| See its messages    | `journalctl --user -u standup-bot` | `tail bot.log` | open `bot.log` |
+| Run it now          | `systemctl --user start standup-bot` | `launchctl kickstart gui/$(id -u)/com.comedia.standup-bot` | Task Scheduler → Standup bot → Run |
+| When it runs next   | `systemctl --user list-timers standup-bot.timer` | at login and 00:10 | Task Scheduler → Standup bot |
+| Remove              | `systemctl --user disable --now standup-bot.timer` | `launchctl bootout gui/$(id -u)/com.comedia.standup-bot` | `powershell -ExecutionPolicy Bypass -File install-windows.ps1 -Uninstall` |
+
+**After editing `.env`:** nothing to restart. The next run reads it. To test it right away, run `node bot.js --check`.
 
 **Updating:** `git pull` (or download the ZIP again), then run the installer once more.
 
-**Post today's form again** (for example after changing the channel): stop the bot, delete the bot's message in Discord, then start it.
+**Post today's form again** (for example after changing the channel): delete the bot's message in Discord, then use "Run it now".
 The bot only posts a message if it can't find it in the channel.
 
 ---
@@ -106,22 +110,28 @@ Everyone must use:
 - **Summaries** are posted for each day that had a form. A day with no answers says "Nobody filled in the form".
 - If someone answers twice in a day, **their latest answer** is used.
 - A blocker of "none", "no", "n/a", "-" or an empty answer counts as **no blocker**.
-- Just after midnight it **waits 10 minutes** before posting, because Google takes a few minutes to publish the latest answers.
-- If something fails (no internet, Discord down), it logs why and tries again every 10 minutes. A problem in `.env` stops it with a clear message instead of retrying forever.
+- The nightly run is at **00:10**, not midnight, because Google takes a few minutes to publish the latest answers.
+- If something fails (for example, no internet yet right after startup), it tries again every 10 minutes for up to 2 hours, then waits for the next run. A problem in `.env`, the token or permissions stops it right away with a clear message.
+
+## How much it uses
+Measured: one run takes about 2 seconds and 0.2 seconds of CPU, with up to about 70 MB of memory while it runs. Then the program exits, so it uses nothing until the next run.
+The previous version stayed connected to Discord all day and held about 70–100 MB the whole time.
+
+On Windows, if your account isn't allowed to use Task Scheduler, the installer starts the bot from the Startup folder instead. In that mode it stays asleep between runs (no CPU, about 40 MB).
 
 ## Troubleshooting
 - **`nvm: command not found` (zsh):** run
   `printf 'export NVM_DIR="$HOME/.nvm"\n[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"\n' >> ~/.zshrc && source ~/.zshrc`
-- **"missing these permissions":** in Discord, open Server Settings → Roles → the bot's role, and turn on View Channel, Send Messages and Read Message History. Also check the channel's own permission overrides.
+- **"missing a permission" / "can't see channel":** in Discord, open Server Settings → Roles → the bot's role, and turn on View Channel, Send Messages and Read Message History. Also check the channel's own permission overrides.
 - **"Discord rejected DISCORD_TOKEN":** reset the token in the Developer Portal and paste the new one in `.env`.
 - **"returned a web page, not CSV":** the sheet isn't published as CSV. Redo step 3.4.
 - **Wrong day in summaries:** check the computer's time zone, or set `TZ=`. If your sheet shows day/month/year dates, set `DATE_ORDER=DMY`.
-- **Linux: bot stops when you log out:** your system doesn't allow start-before-login (the installer told you). It runs while you're logged in.
+- **Linux: nothing posted while you're logged out:** your system doesn't allow start-before-login (the installer told you). The bot runs and catches up when you log in.
+- **Without a scheduler** (for example, a Linux system without systemd): run `node bot.js --stay` at startup however your system allows. It posts, then sleeps without using CPU until 00:10.
 - **Script error in Google (`setRequireLogin` / "not supported"):** use the latest `create-form.gs`.
 
 ## For developers
 ```bash
-npm ci
-npm test       # unit tests + simulated multi-computer runs against a fake Discord
-npm run check  # validate .env without connecting
+npm test       # unit tests + simulated multi-computer runs against a fake Discord web server
+npm run check  # check .env, the token, the channels and the sheet
 ```

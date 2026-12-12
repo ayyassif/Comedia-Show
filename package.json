@@ -1,14 +1,13 @@
 {
   "name": "comedia-show-standup-bot",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Discord bot: posts today's Google Form link and yesterday's standup answers.",
+  "description": "Discord bot: posts today's Google Form link and yesterday's standup answers. Runs ~2 seconds a day, no dependencies.",
   "main": "bot.js",
   "scripts": {
     "start": "node bot.js",
     "check": "node bot.js --check",
     "test": "node --test"
   },
-  "engines": { "node": ">=22" },
-  "dependencies": { "discord.js": "^14.28.1" }
+  "engines": { "node": ">=22" }
 }
