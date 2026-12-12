@@ -1,0 +1,10 @@
+{
+  "name": "standup-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Discord bot: posts today's Google Form and yesterday's standup answers.",
+  "main": "bot.js",
+  "scripts": { "start": "node bot.js" },
+  "engines": { "node": ">=22" },
+  "dependencies": { "discord.js": "^14.28.1" }
+}
