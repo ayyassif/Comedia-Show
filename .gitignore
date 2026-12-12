@@ -1,5 +1,7 @@
 node_modules/
 .env
 state.json
-bot.log
 standups/
+bot.log
+bot.log.old
+.service/
