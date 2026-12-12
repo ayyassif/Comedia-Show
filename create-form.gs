@@ -7,7 +7,6 @@
 function createStandupForm() {
   var form = FormApp.create('Daily standup')
     .setDescription('Fill this in at the end of each day.')
-    .setCollectEmail(false)
     .setAllowResponseEdits(false)
     .setConfirmationMessage('Thanks! See you tomorrow.');
 
